@@ -149,23 +149,29 @@ def train_svm_pso(X_train: np.ndarray,
     (model, predicted_probabilities)
     """
 
+    # Reserve the tail of the training period for tuning. The external test
+    # set is never used to select hyperparameters.
+    y_values = np.asarray(y_train)
+    split_at = max(1, int(len(X_train) * 0.8))
+    if split_at >= len(X_train):
+        raise ValueError("SVM-PSO requires at least two training rows.")
+    X_fit, y_fit = X_train[:split_at], y_values[:split_at]
+    X_val, y_val = X_train[split_at:], y_values[split_at:]
+
     def objective(params):
         C, log_gamma = params
         gamma = 10 ** log_gamma
-        svm   = SVC(kernel="rbf", C=C, gamma=gamma,
-                    probability=True, class_weight="balanced",
-                    random_state=42)
-        n_sub = min(max_subsample, len(X_train))
-        idx   = np.random.choice(len(X_train), n_sub, replace=False)
-        svm.fit(X_train[idx], y_train[idx] if hasattr(y_train, "__getitem__")
-                else y_train.values[idx])
+        svm = SVC(kernel="rbf", C=C, gamma=gamma,
+                  probability=True, class_weight="balanced",
+                  random_state=42)
+        n_sub = min(max_subsample, len(X_fit))
+        idx = np.random.choice(len(X_fit), n_sub, replace=False)
+        svm.fit(X_fit[idx], y_fit[idx])
 
-        n_val = min(max_val_sample, len(X_test))
-        vi    = np.random.choice(len(X_test), n_val, replace=False)
-        y_pred = svm.predict(X_test[vi])
-        y_true = (y_train.values[vi] if hasattr(y_train, "values")
-                  else y_train[vi])
-        return f1_score(y_true, y_pred, pos_label=1.0, zero_division=0)
+        n_val = min(max_val_sample, len(X_val))
+        vi = np.random.choice(len(X_val), n_val, replace=False)
+        y_pred = svm.predict(X_val[vi])
+        return f1_score(y_val[vi], y_pred, pos_label=1.0, zero_division=0)
 
     bounds = [(0.5, 20.0), (-4, -1)]
 

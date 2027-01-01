@@ -21,7 +21,7 @@ import pandas as pd
 import os
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-EE_PROJECT = "your-gee-project-id"          # ← replace with your GEE project
+EE_PROJECT = os.environ.get("EE_PROJECT_ID", "").strip()
 SHAPEFILE   = "data/Indus_SubBasins_Pakistan.shp"
 CHIRPS_OUT  = "data/CHIRPS_monthly_data_2010_2024.csv"
 TEMP_OUT    = "data/TerraClimate_Tmax_monthly_2010_2025.csv"
@@ -32,6 +32,8 @@ START_YEAR, END_YEAR = 2010, 2024
 
 def init_ee(project: str) -> None:
     """Authenticate and initialize Google Earth Engine."""
+    if not project or project == "your-gee-project-id":
+        raise ValueError("Set the EE_PROJECT_ID environment variable to your GEE project ID.")
     try:
         ee.Initialize(project=project)
         print(f"[GEE] Initialized with project: {project}")

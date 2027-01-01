@@ -155,9 +155,33 @@ svm_model, svm_proba = train_svm_pso(X_train, y_train, X_test)
 
 ---
 
+### Rainfall scenario sensitivity
+
+After fitting a classifier and its scaler, pass an engineered feature frame with
+the same numeric columns and order used during training:
+
+```python
+from src.simulation import compare_rainfall_scenarios
+
+scenario_results = compare_rainfall_scenarios(
+    model=rf_model,
+    scaler=scaler,
+    features=X_test,
+    multipliers=(1.0, 1.1, 1.25, 1.5),
+)
+print(scenario_results.head())
+```
+
+The output gives each row's baseline flood probability, scenario probability,
+and change from baseline. By default, numeric rainfall-derived columns are
+scaled proportionally; `rainfall_features` can specify the exact columns.
+This is a model sensitivity experiment. It does not simulate river routing,
+inundation, or the physical effects of a storm, and it should not be used as an
+operational warning.
+
 ## 📋 Requirements
 
-See `requirements.txt` for the full list. Key packages:
+Preprocessing now fits imputation and clipping statistics on rows through\n`train_end_year` (default 2020) and applies those fitted values to all rows.\nThe SVM-PSO search uses a tail of its training period for validation and does not\nuse the supplied test set to choose parameters.\n\nSee `requirements.txt` for the full list. Key packages:
 - `scikit-learn` — ML models and evaluation
 - `imbalanced-learn` — SMOTE oversampling
 - `geopandas` — shapefile handling

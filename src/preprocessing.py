@@ -238,7 +238,8 @@ def clip_outliers(df: pd.DataFrame,
 
 # ── Full Pipeline ──────────────────────────────────────────────────────────────
 
-def preprocess_pipeline(master_with_floods_path: str,\n                        train_end_year: int = 2020) -> pd.DataFrame:
+def preprocess_pipeline(master_with_floods_path: str,
+                        train_end_year: int = 2020) -> pd.DataFrame:
     """
     Run the complete preprocessing pipeline on a pre-merged CSV that already
     contains the Flood_Flag column for all years.

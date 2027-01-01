@@ -147,6 +147,48 @@ def impute_missing(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def fit_preprocessing_stats(train_df: pd.DataFrame,
+                             cols: list = None,
+                             iqr_factor: float = 1.5) -> dict:
+    """Fit imputation values and clipping bounds using training rows only."""
+    cols = cols or ["rainfall_mm", "elev_mean", "slope_mean", "tmax_value"]
+    stats = {"global_medians": {}, "basin_medians": {},
+             "basin_month_medians": {}, "clip_bounds": {}}
+    for col in cols:
+        if col not in train_df:
+            continue
+        stats["global_medians"][col] = float(train_df[col].median())
+        if col in ("rainfall_mm", "tmax_value") and "month" in train_df:
+            stats["basin_month_medians"][col] = train_df.groupby(
+                ["HYBAS_ID", "month"])[col].median().to_dict()
+        if col in ("elev_mean", "slope_mean"):
+            stats["basin_medians"][col] = train_df.groupby("HYBAS_ID")[col].median().to_dict()
+        q1, q3 = train_df[col].quantile([0.25, 0.75])
+        iqr = q3 - q1
+        stats["clip_bounds"][col] = (float(q1 - iqr_factor * iqr),
+                                     float(q3 + iqr_factor * iqr))
+    return stats
+
+
+def apply_preprocessing_stats(df: pd.DataFrame, stats: dict) -> pd.DataFrame:
+    """Apply training-only imputation values and clipping bounds."""
+    out = df.copy()
+    for col, global_median in stats["global_medians"].items():
+        if col not in out:
+            continue
+        if col in stats["basin_month_medians"] and "month" in out:
+            lookup = stats["basin_month_medians"][col]
+            keys = pd.MultiIndex.from_arrays([out["HYBAS_ID"], out["month"]])
+            out[col] = out[col].fillna(pd.Series(keys.map(lookup), index=out.index))
+        if col in stats["basin_medians"]:
+            out[col] = out[col].fillna(out["HYBAS_ID"].map(stats["basin_medians"][col]))
+        out[col] = out[col].fillna(global_median)
+        if col in stats["clip_bounds"]:
+            low, high = stats["clip_bounds"][col]
+            out[col] = out[col].clip(low, high)
+    return out
+
+
 # ── Outlier Clipping ───────────────────────────────────────────────────────────
 
 def clip_outliers(df: pd.DataFrame,
@@ -173,7 +215,7 @@ def clip_outliers(df: pd.DataFrame,
 
 # ── Full Pipeline ──────────────────────────────────────────────────────────────
 
-def preprocess_pipeline(master_with_floods_path: str) -> pd.DataFrame:
+def preprocess_pipeline(master_with_floods_path: str,\n                        train_end_year: int = 2020) -> pd.DataFrame:
     """
     Run the complete preprocessing pipeline on a pre-merged CSV that already
     contains the Flood_Flag column for all years.
@@ -181,6 +223,7 @@ def preprocess_pipeline(master_with_floods_path: str) -> pd.DataFrame:
     Parameters
     ----------
     master_with_floods_path : path to master_with_floodflags.csv
+    train_end_year : final year used to fit imputation and clipping statistics
 
     Returns
     -------
@@ -189,8 +232,11 @@ def preprocess_pipeline(master_with_floods_path: str) -> pd.DataFrame:
     df = pd.read_csv(master_with_floods_path)
     print(f"[preprocess] Loaded {df.shape[0]:,} rows × {df.shape[1]} cols")
 
-    df = impute_missing(df)
-    df = clip_outliers(df)
+    train_rows = df[df["year"] <= train_end_year]
+    if train_rows.empty:
+        raise ValueError(f"No training rows found through year {train_end_year}.")
+    stats = fit_preprocessing_stats(train_rows)
+    df = apply_preprocessing_stats(df, stats)
 
     # Derive flood thresholds from 2010–2018 and apply to 2019+
     historical = df[df["year"] <= 2018]

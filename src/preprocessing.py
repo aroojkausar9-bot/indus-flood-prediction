@@ -11,6 +11,29 @@ import warnings
 warnings.filterwarnings("ignore")
 
 
+def validate_master_data(df: pd.DataFrame) -> None:
+    """Fail early when the merged monthly table is malformed or incomplete."""
+    required = {"HYBAS_ID", "year", "month", "rainfall_mm", "Flood_Flag"}
+    missing = sorted(required - set(df.columns))
+    if missing:
+        raise ValueError(f"Master data is missing required columns: {missing}")
+    if df.empty:
+        raise ValueError("Master data is empty.")
+    if df[["HYBAS_ID", "year", "month"]].isna().any().any():
+        raise ValueError("Basin, year, and month keys cannot be missing.")
+    if not df["month"].between(1, 12).all():
+        raise ValueError("Month values must be between 1 and 12.")
+    if df.duplicated(["HYBAS_ID", "year", "month"]).any():
+        raise ValueError("Duplicate basin/year/month rows found.")
+    labels = set(df["Flood_Flag"].dropna().unique())
+    if not labels.issubset({0, 1, 0.0, 1.0}):
+        raise ValueError(f"Flood_Flag must contain only 0/1 values; found {labels}.")
+    if df["rainfall_mm"].isna().all():
+        raise ValueError("rainfall_mm has no observed values.")
+    if df["Flood_Flag"].notna().sum() == 0:
+        raise ValueError("Flood_Flag has no observed labels.")
+
+
 # ── Flood Thresholds ───────────────────────────────────────────────────────────
 
 def calculate_flood_thresholds(historical_df: pd.DataFrame) -> pd.DataFrame:
@@ -231,6 +254,7 @@ def preprocess_pipeline(master_with_floods_path: str,\n                        t
     """
     df = pd.read_csv(master_with_floods_path)
     print(f"[preprocess] Loaded {df.shape[0]:,} rows × {df.shape[1]} cols")
+    validate_master_data(df)
 
     train_rows = df[df["year"] <= train_end_year]
     if train_rows.empty:

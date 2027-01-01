@@ -122,7 +122,9 @@ pip install -r requirements.txt
 
 ### 3. Data collection (requires Google Earth Engine access)
 ```bash
-# Authenticate with GEE first
+# Configure the GEE project and authenticate
+# PowerShell:
+$env:EE_PROJECT_ID = "your-google-cloud-project-id"
 earthengine authenticate
 
 # Then run the data collection script
@@ -181,7 +183,7 @@ operational warning.
 
 ## 📋 Requirements
 
-Preprocessing now fits imputation and clipping statistics on rows through\n`train_end_year` (default 2020) and applies those fitted values to all rows.\nThe SVM-PSO search uses a tail of its training period for validation and does not\nuse the supplied test set to choose parameters.\n\nSee `requirements.txt` for the full list. Key packages:
+Preprocessing validates required columns, duplicate basin/month keys, and label values.\nIt fits imputation and clipping statistics on rows through `train_end_year`\n(default 2020) and applies those fitted values to all rows.\nThe SVM-PSO search uses a tail of its training period for validation and does not\nuse the supplied test set to choose parameters.\n\nSee `requirements.txt` for the full list. Key packages:
 - `scikit-learn` — ML models and evaluation
 - `imbalanced-learn` — SMOTE oversampling
 - `geopandas` — shapefile handling
